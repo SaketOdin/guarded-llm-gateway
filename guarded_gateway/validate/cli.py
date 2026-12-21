@@ -149,9 +149,10 @@ def _md_escape(s: str) -> str:
 
 def _live_line(checks: list[Check]) -> str:
     failover = next((c for c in checks if c.id == 9), None)
-    tail = ("with Amazon Bedrock as the failover provider." if failover and failover.passed is not None
-            else "Amazon Bedrock was not configured for this run, so real failover (check 9) was not exercised.")
-    return f"Real Claude Haiku 5.5 (alias `fast`) through the gateway, {tail}"
+    head = "Real Claude Haiku 5.5 (alias `fast`) through the gateway"
+    if failover and failover.passed is not None:
+        return f"{head}, with Amazon Bedrock as the failover provider."
+    return f"{head}. Amazon Bedrock was not configured for this run, so real failover (check 9) was not exercised."
 
 
 def write_report(meta: dict[str, Any], checks: list[Check], latency: dict[str, Any],
