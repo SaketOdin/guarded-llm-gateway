@@ -8,6 +8,7 @@ in a ``ContextVar`` that ``GatewayGuardedProxy`` sets around each request.
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from contextvars import ContextVar
@@ -43,6 +44,16 @@ class CallContext:
     gateway_called: bool = False
     gateway_headers: dict[str, str] = field(default_factory=dict)
     failure: GatewayFailure | None = None
+    unscanned_attachments: int = 0
+    tools_removed: list[str] = field(default_factory=list)
+
+    def extra_headers(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        if self.unscanned_attachments:
+            out["x-gg-unscanned-attachments"] = str(self.unscanned_attachments)
+        if self.tools_removed:
+            out["x-gg-tools-removed"] = ",".join(self.tools_removed)[:500]
+        return out
 
 
 CURRENT: ContextVar[CallContext | None] = ContextVar("gg_call_context", default=None)
@@ -91,15 +102,56 @@ class GatewayUpstream:
             raise UpstreamError(502, f"no gateway route for app '{app_id}'")
         return route
 
-    async def create_message(self, body: dict[str, Any]) -> dict[str, Any]:
-        ctx = CURRENT.get() or CallContext(app_id="default")
+    def _build(self, body: dict[str, Any], ctx: CallContext, *, stream: bool) -> tuple[ResolvedRoute, dict[str, Any]]:
         route = self.route_for(ctx.app_id)
         try:
             request = to_gateway_request(body, default_model=route.model, default_max_tokens=self.default_max_tokens,
-                                         trace_id=ctx.trace_id, app_id=ctx.app_id, session_id=ctx.session_id)
+                                         trace_id=ctx.trace_id, app_id=ctx.app_id, session_id=ctx.session_id,
+                                         stream=stream)
         except ValueError as exc:  # UnsupportedRequest / InvalidRequest after scanning rewrote the body
             ctx.failure = GatewayFailure(400, "invalid_request_error", str(exc))
             raise UpstreamError(400, str(exc)) from exc
+        return route, request
+
+    async def open_stream(self, body: dict[str, Any], ctx: CallContext) -> httpx.Response:
+        """Start a streamed gateway call. Returns the open 200 response (caller must ``aclose`` it);
+        any failure before the first byte sets ``ctx.failure`` and raises ``UpstreamError``."""
+        route, request = self._build(body, ctx, stream=True)
+        ctx.gateway_called = True
+        t0 = time.perf_counter()
+        try:
+            resp = await self._client.send(self._client.build_request(
+                "POST", f"{route.gateway_url}/v1/messages", json=request,
+                headers={"x-api-key": route.api_key, "x-request-id": ctx.trace_id}), stream=True)
+        except httpx.TimeoutException as exc:
+            GATEWAY_REQUESTS.labels(ctx.app_id, "timeout").inc()
+            ctx.failure = GatewayFailure(502, "gateway_unavailable", "gateway timed out")
+            raise UpstreamError(502, "gateway timed out") from exc
+        except httpx.HTTPError as exc:
+            GATEWAY_REQUESTS.labels(ctx.app_id, "unreachable").inc()
+            ctx.failure = GatewayFailure(502, "gateway_unavailable", f"gateway unreachable: {type(exc).__name__}")
+            raise UpstreamError(502, "gateway unreachable") from exc
+        finally:  # time to response headers (the gateway sends them once the provider answered)
+            GATEWAY_LATENCY.labels(ctx.app_id).observe(time.perf_counter() - t0)
+        if "x-request-id" in resp.headers:
+            ctx.gateway_headers["x-gateway-request-id"] = resp.headers["x-request-id"]
+        if resp.status_code != 200:
+            raw = await resp.aread()
+            await resp.aclose()
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                data = None
+            failure = map_gateway_error(resp.status_code, data, resp.headers)
+            ctx.failure = failure
+            GATEWAY_REQUESTS.labels(ctx.app_id, f"http_{resp.status_code}").inc()
+            raise UpstreamError(failure.status, failure.message)
+        GATEWAY_REQUESTS.labels(ctx.app_id, "ok").inc()
+        return resp
+
+    async def create_message(self, body: dict[str, Any]) -> dict[str, Any]:
+        ctx = CURRENT.get() or CallContext(app_id="default")
+        route, request = self._build(body, ctx, stream=False)
         ctx.gateway_called = True
         t0 = time.perf_counter()
         try:

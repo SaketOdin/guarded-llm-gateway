@@ -16,4 +16,6 @@ EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --retries=10 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/healthz').status==200 else 1)"
 ENV GG_WORKERS=4
-CMD ["sh", "-c", "exec uvicorn guarded_gateway.app:app --host 0.0.0.0 --port 8080 --workers ${GG_WORKERS} --no-access-log"]
+# Prometheus multiprocess mode, for the server only: every worker writes its counters to a shared
+# directory (emptied at start so a restart does not resurrect old counts) and /metrics adds them up.
+CMD ["sh", "-c", "export PROMETHEUS_MULTIPROC_DIR=/tmp/gg-metrics && rm -rf $PROMETHEUS_MULTIPROC_DIR && mkdir -p $PROMETHEUS_MULTIPROC_DIR && exec uvicorn guarded_gateway.app:app --host 0.0.0.0 --port 8080 --workers ${GG_WORKERS} --no-access-log"]

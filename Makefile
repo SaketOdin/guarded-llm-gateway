@@ -1,5 +1,5 @@
 # Targets for the guarded gateway. On Windows without make, run the commands shown in the README.
-GATEWAY_REF := 7c30968f2bcd822e92cbe241e83ca3ebc4f299af
+GATEWAY_REF := 2f464f5bbb0ed0940b9abad342f2645d31af3a8b
 PY ?= python
 
 .PHONY: install keys gateway-image up down logs test lint e2e validate-offline validate-live
@@ -11,7 +11,7 @@ keys:
 	$(PY) -m guarded_gateway.keys
 
 gateway-image:
-	docker build -t llm-gateway:7c30968 "https://github.com/SaketOdin/llm-gateway.git#$(GATEWAY_REF)"
+	docker build -t llm-gateway:2f464f5 "https://github.com/SaketOdin/llm-gateway.git#$(GATEWAY_REF)"
 
 up: keys gateway-image
 	docker compose up -d --build --wait

@@ -11,6 +11,17 @@ GATEWAY_LATENCY = Histogram("gg_gateway_latency_seconds", "Gateway call latency 
                             buckets=_BUCKETS)
 BLOCKED_BEFORE_GATEWAY = Counter("gg_blocked_before_gateway_total",
                                  "Requests the guard stopped before any gateway call (cost: zero)", ["app"])
-UNSUPPORTED = Counter("gg_unsupported_requests_total", "Requests rejected because v1 cannot carry them", ["app"])
-OUTPUT_BLOCKED = Counter("gg_output_blocked_total", "Answers withheld by output rules after the gateway billed them",
-                         ["app"])
+UNSUPPORTED = Counter("gg_unsupported_requests_total",
+                      "Requests rejected because the gateway cannot carry them (e.g. server-side tool blocks)",
+                      ["app"])
+OUTPUT_BLOCKED = Counter("gg_output_blocked_total",
+                         "Answers withheld (or streams cut off) by output rules after generation started",
+                         ["app", "mode"])
+OUTPUT_BLOCKED_COST = Counter("gg_output_blocked_cost_usd_total",
+                              "Gateway-reported cost of non-streamed answers that output rules withheld", ["app"])
+STREAMS = Counter("gg_stream_requests_total", "Streamed requests by how they ended",
+                  ["app", "outcome"])  # completed | blocked | gateway_error | client_disconnect
+UNSCANNED_ATTACHMENTS = Counter("gg_unscanned_attachments_total",
+                                "Images and binary documents forwarded without a text scan", ["app"])
+TOOLS_REMOVED = Counter("gg_tools_removed_total",
+                        "Tool definitions outside the app's allowlist, removed before the model saw them", ["app"])

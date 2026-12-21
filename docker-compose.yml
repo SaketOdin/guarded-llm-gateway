@@ -46,7 +46,7 @@ services:
       gateway-outage: { condition: service_healthy }
 
   gateway:
-    image: llm-gateway:7c30968  # built by `make gateway-image`
+    image: llm-gateway:2f464f5  # built by `make gateway-image`
     pull_policy: never
     env_file: *env-files
     environment:
@@ -63,7 +63,7 @@ services:
   # Amazon Bedrock. Offline: the validator injects faults into fake-primary instead.
   # One worker, because offline fault injection is held in process memory.
   gateway-outage:
-    image: llm-gateway:7c30968
+    image: llm-gateway:2f464f5
     pull_policy: never
     env_file: *env-files
     environment:

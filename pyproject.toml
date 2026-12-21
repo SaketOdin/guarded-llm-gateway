@@ -32,7 +32,7 @@ dev = [
     "types-PyYAML>=6.0",
     # The gateway itself, same pinned commit as the compose stack: the contract test validates our
     # translated requests against its real request schema (app.domain.MessagesRequest).
-    "llm-gateway @ https://github.com/SaketOdin/llm-gateway/archive/7c30968f2bcd822e92cbe241e83ca3ebc4f299af.zip",
+    "llm-gateway @ https://github.com/SaketOdin/llm-gateway/archive/2f464f5bbb0ed0940b9abad342f2645d31af3a8b.zip",
 ]
 
 [project.scripts]

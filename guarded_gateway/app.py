@@ -1,8 +1,8 @@
 """Composition root and ASGI app: ``uvicorn guarded_gateway.app:app``.
 
-Reuses the guardrails service's HTTP API (``lgr.api.router``: guard endpoints, audit, metrics and the
-``/v1/messages`` proxy) and swaps in three parts: the gateway upstream, the gateway-aware proxy and
-the hourly canary store.
+Reuses the guardrails service's HTTP API (``lgr.api.router``: guard endpoints, audit and canaries) and
+swaps in three parts: the gateway upstream, the gateway-aware proxy and the hourly canary store. Its own
+``/v1/messages`` (adds streaming) and ``/metrics`` (aggregates workers) are registered first.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from guarded_gateway import __version__
 from guarded_gateway.canary import HourlyCanaryStore
 from guarded_gateway.config import Settings, get_settings, load_routes, resolve_path
 from guarded_gateway.proxy import GatewayGuardedProxy
+from guarded_gateway.routes import router as gg_router
 from guarded_gateway.upstream import GatewayUpstream
 
 
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     app = FastAPI(title="Guarded LLM Gateway", version=__version__, lifespan=lifespan)
     app.state.container = container
+    app.include_router(gg_router)  # before lgr's router: same paths, these win
     app.include_router(lgr_router)
 
     @app.get("/readyz/gateway")

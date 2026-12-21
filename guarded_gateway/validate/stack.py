@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import subprocess
 from dataclasses import dataclass, field
@@ -82,14 +83,31 @@ class StackClient:
         return await self.http.post(f"{self.stack.guard_url}/v1/messages", json=payload, headers={
             "x-api-key": self.stack.guard_key, "x-lgr-app": app, "x-lgr-session": session})
 
-    async def gateway(self, text: str, *, app: str = "support-bot", system: str | None = None,
-                      max_tokens: int = 200, url: str | None = None) -> httpx.Response:
-        payload: dict[str, Any] = {"model": "fast", "max_tokens": max_tokens,
-                                   "messages": [{"role": "user", "content": text}]}
+    async def gateway(self, text: str | None = None, *, app: str = "support-bot", system: str | None = None,
+                      max_tokens: int = 200, url: str | None = None,
+                      body: dict[str, Any] | None = None) -> httpx.Response:
+        payload: dict[str, Any] = body or {"model": "fast", "max_tokens": max_tokens,
+                                           "messages": [{"role": "user", "content": text}]}
         if system is not None:
             payload["system"] = system
         return await self.http.post(f"{url or self.stack.gateway_url}/v1/messages", json=payload,
                                     headers={"x-api-key": self.stack.app_key(app)})
+
+    async def guard_stream(self, body: dict[str, Any], *, app: str = "support-bot",
+                           session: str = "validate") -> tuple[httpx.Response, list[dict[str, Any]]]:
+        """POST a stream=true request to the guard; returns the response and its parsed SSE events."""
+        headers = {"x-api-key": self.stack.guard_key, "x-lgr-app": app, "x-lgr-session": session}
+        async with self.http.stream("POST", f"{self.stack.guard_url}/v1/messages", json={**body, "stream": True},
+                                    headers=headers) as r:
+            raw = (await r.aread()).decode()
+        if not r.headers.get("content-type", "").startswith("text/event-stream"):
+            return r, []
+        return r, [json.loads(ln[6:]) for ln in raw.splitlines() if ln.startswith("data: ")]
+
+    async def guard_metrics(self) -> str:
+        r = await self.http.get(f"{self.stack.guard_url}/metrics")
+        r.raise_for_status()
+        return r.text
 
     async def usage(self, tenant: str) -> dict[str, Any]:
         r = await self.http.get(f"{self.stack.gateway_url}/v1/usage", params={"tenant": tenant},

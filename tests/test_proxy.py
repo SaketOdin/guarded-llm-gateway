@@ -82,9 +82,8 @@ def test_gateway_unreachable_is_502(client, gateway: FakeGateway):
     assert r.status_code == 502 and r.json()["error"]["type"] == "gateway_unavailable"
 
 
-@pytest.mark.parametrize("extra", [{"stream": True}, {"tools": [{"name": "x", "input_schema": {}}]}])
-def test_unsupported_rejected_without_calling_gateway(client, gateway: FakeGateway, extra):
-    r = ask(client, "hello", **extra)
+def test_unknown_block_types_rejected_without_calling_gateway(client, gateway: FakeGateway):
+    r = ask(client, [{"type": "server_tool_use", "id": "x", "name": "web_search", "input": {}}])
     assert r.status_code == 400 and r.json()["error"]["type"] == "unsupported_by_gateway"
     assert gateway.requests == []
 

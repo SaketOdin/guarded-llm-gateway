@@ -1,10 +1,12 @@
 # Gateway route per guard app: which env var holds the app's gateway key, its default model alias,
 # and (optionally) a different gateway. Keys never live in this file.
+# attachments: images and binary documents (PDF, file or URL sources) cannot be scanned by text rules;
+# "allow" (default) forwards them and counts them in x-gg-unscanned-attachments, "block" rejects them.
 # `python -m guarded_gateway.keys` mints dev keys into .secrets/ (git-ignored).
 apps:
   default:          { key_env: GG_KEY_DEFAULT,         model: fast }
   support-bot:      { key_env: GG_KEY_SUPPORT_BOT,     model: fast }
-  redteam:          { key_env: GG_KEY_REDTEAM,         model: fast }
+  redteam:          { key_env: GG_KEY_REDTEAM,         model: fast, attachments: block }
   # Routed to a second gateway whose Anthropic endpoint is deliberately unreachable, so every
   # request must fail over to the next provider (Bedrock in live mode, fake-secondary offline).
   failover-drill:   { key_env: GG_KEY_FAILOVER_DRILL,  model: fast, gateway_url: http://gateway-outage:8000 }

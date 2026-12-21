@@ -54,6 +54,9 @@ class AppRoute(BaseModel):
     key_env: str  # name of the env var holding this app's gateway key (never the key itself)
     model: str | None = None  # default alias when the request names none
     gateway_url: str | None = None  # override, e.g. a second gateway for an outage drill
+    # Images and binary documents (PDF, file or URL sources) cannot be scanned by text rules.
+    # "allow": forward them, counted in x-gg-unscanned-attachments; "block": reject with 400.
+    attachments: Literal["allow", "block"] = "allow"
 
 
 class AppsFile(BaseModel):
@@ -66,6 +69,7 @@ class ResolvedRoute:
     gateway_url: str
     api_key: str
     model: str
+    attachments: Literal["allow", "block"] = "allow"
 
 
 def resolve_path(p: str | Path) -> Path:
@@ -100,6 +104,7 @@ def load_routes(settings: Settings, app_ids: set[str], env: dict[str, str] | Non
             gateway_url=(r.gateway_url or settings.gateway_url).rstrip("/"),
             api_key=key,
             model=r.model or settings.default_model,
+            attachments=r.attachments,
         )
     if missing_key:
         raise ValueError("gateway keys missing from the environment for: " + ", ".join(missing_key)
