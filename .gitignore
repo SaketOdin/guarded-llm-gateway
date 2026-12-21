@@ -1,0 +1,17 @@
+# Secrets: never commit
+.env
+.secrets/
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Raw run output (the summarised report in reports/ is committed)
+reports/raw/
+.cache/

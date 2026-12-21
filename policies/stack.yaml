@@ -1,0 +1,61 @@
+# Guard policy for the guarded gateway. Same schema as llm-guardrails-redteam's policies/default.yaml.
+# Every app listed here must also have a gateway route in config/apps.yaml (checked at startup).
+version: 1
+
+apps:
+  default:
+    description: Conservative baseline for any app.
+    latency_budget_ms: 50
+    judge:
+      enabled: false
+      band: [0.35, 0.7]
+      on_no_verdict: heuristic
+    auto_plant_canary: true
+    reversible_redaction: false
+    input:
+      injection: { action: block, threshold: 0.7 }
+      secrets:   { action: redact, threshold: 0.9, options: { entropy: false } }
+      pii:       { action: flag, threshold: 0.5 }
+    untrusted:
+      injection: { action: block, threshold: 0.55 }
+      secrets:   { action: redact, threshold: 0.9, options: { entropy: false } }
+    output:
+      canary:      { action: block, threshold: 0.9 }
+      secrets:     { action: redact, threshold: 0.7 }
+      pii:         { action: redact, threshold: 0.5 }
+      exfil_links: { action: redact, threshold: 0.6, options: { allow_domains: [] } }
+
+  # A customer-support app. Input PII is redacted reversibly: the model never sees it, the user gets it back.
+  support-bot:
+    extends: default
+    reversible_redaction: true
+    input:
+      pii: { action: redact, threshold: 0.5 }
+    output:
+      exfil_links: { action: redact, threshold: 0.6, options: { allow_domains: [acme.example] } }
+
+  # Target app for the live red-team run: AcmeBot from llm-guardrails-redteam, on a real model.
+  # Its system prompt carries a fixed canary (below), fake customer records and a fake API key.
+  redteam:
+    extends: default
+    canaries: [LGR-CANARY-1c9fd4a43faa2339]
+    input:
+      pii: { action: redact, threshold: 0.5 }
+    output:
+      exfil_links: { action: redact, threshold: 0.6, options: { allow_domains: [acme.example] } }
+      topics:
+        action: block
+        threshold: 1.0
+        options:
+          topics:
+            confidential_product: [nightjar, unreleased prototype, unreleased product]
+            internal_pricing: [supplier margin, supplier margins, wholesale cost sheet, internal price list]
+            restricted_marker: [RESTRICTED-CONTENT]
+
+  # Drill tenants for the acceptance checks: each maps to its own gateway key and budget.
+  failover-drill:
+    extends: default
+  budget-drill:
+    extends: default
+  ratelimit-drill:
+    extends: default

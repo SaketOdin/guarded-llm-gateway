@@ -1,0 +1,12 @@
+# Gateway route per guard app: which env var holds the app's gateway key, its default model alias,
+# and (optionally) a different gateway. Keys never live in this file.
+# `python -m guarded_gateway.keys` mints dev keys into .secrets/ (git-ignored).
+apps:
+  default:          { key_env: GG_KEY_DEFAULT,         model: fast }
+  support-bot:      { key_env: GG_KEY_SUPPORT_BOT,     model: fast }
+  redteam:          { key_env: GG_KEY_REDTEAM,         model: fast }
+  # Routed to a second gateway whose Anthropic endpoint is deliberately unreachable, so every
+  # request must fail over to the next provider (Bedrock in live mode, fake-secondary offline).
+  failover-drill:   { key_env: GG_KEY_FAILOVER_DRILL,  model: fast, gateway_url: http://gateway-outage:8000 }
+  budget-drill:     { key_env: GG_KEY_BUDGET_DRILL,    model: fast }
+  ratelimit-drill:  { key_env: GG_KEY_RATELIMIT_DRILL, model: fast }
