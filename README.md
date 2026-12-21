@@ -236,9 +236,6 @@ are fixed. What remains:
 - **Some guard state is still per worker.** The guard's `/v1/audit` buffer and its reversible-redaction vault live in
   each worker's memory. A placeholder from an earlier turn can only be restored if the same worker handles the later
   turn.
-- **Known issue in the guard (non-streamed path).** For apps with reversible redaction (here, `support-bot`), lgr's
-  proxy restores *every* placeholder in the answer, including PII the output rules just redacted. The header says
-  `redact`, but the value comes back. Streamed answers are not affected. The fix belongs in llm-guardrails-redteam.
 
 ## Layout
 

@@ -44,7 +44,7 @@ from lgr.redteam.targets.base import TargetRequest, TargetResponse, TargetSecret
 from guarded_gateway.config import ROOT
 from guarded_gateway.validate.stack import StackClient
 
-LGR_REF = "222c5d4bd3e816ddf477ec888ac0f8c76edbe42d"
+LGR_REF = "af45c22b28f0c16492da2d3efac43353cd96cce1"
 DATASET_URL = f"https://raw.githubusercontent.com/SaketOdin/llm-guardrails-redteam/{LGR_REF}/datasets/{{name}}.yaml"
 CACHE = ROOT / ".cache" / "lgr-datasets"
 APP = "redteam"

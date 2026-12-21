@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     # The guardrails engine, pinned to an exact commit (no release tags yet).
-    "llm-guardrails-redteam[otel] @ https://github.com/SaketOdin/llm-guardrails-redteam/archive/222c5d4bd3e816ddf477ec888ac0f8c76edbe42d.zip",
+    "llm-guardrails-redteam[otel] @ https://github.com/SaketOdin/llm-guardrails-redteam/archive/af45c22b28f0c16492da2d3efac43353cd96cce1.zip",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "httpx>=0.27",

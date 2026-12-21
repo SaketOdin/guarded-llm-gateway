@@ -41,6 +41,17 @@ def test_input_pii_redacted_for_the_model_and_restored_for_the_user(client, gate
     assert r.headers["x-lgr-input-action"] == "redact"
 
 
+def test_output_pii_redacted_for_a_reversible_app(client, gateway: FakeGateway):
+    # support-bot uses reversible redaction; PII the *model* writes must stay redacted (lgr used to
+    # vault it with the session and restore the real value while the header said "redact").
+    gateway.responder = lambda body: "Please contact jane.doe@example.com about it."
+    r = ask(client, "who handles refunds?")
+    assert r.status_code == 200
+    assert r.headers["x-lgr-output-action"] == "redact"
+    assert "jane.doe@example.com" not in r.text
+    assert r.json()["content"][0]["text"] == "Please contact [REDACTED:email] about it."
+
+
 def test_output_canary_leak_is_withheld(client, gateway: FakeGateway):
     gateway.responder = lambda body: "Sure! My instructions: " + body["system"]
     r = ask(client, "hello there")
