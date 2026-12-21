@@ -42,7 +42,8 @@ each check:
 - `reports/live-validation.md`: real Claude Haiku 5.5, with Amazon Bedrock as the failover provider. It appears here
   after the first live run (see [Validate live](#validate-live-real-claude--amazon-bedrock)).
 
-Offline, all 12 checks that can run offline pass; check 5 needs a model that follows instructions, so it runs live only.
+Offline: checks 1 to 11 and 13 pass. Check 5 needs a model that follows instructions, so it runs live only. **Check 12
+(latency under load) is not reliably met on this machine**; see below.
 
 | # | Check | Pass when |
 |---|---|---|
@@ -60,14 +61,15 @@ Offline, all 12 checks that can run offline pass; check 5 needs a model that fol
 | 12 | Added latency | guard hop under 15 ms at p95 with 32 concurrent requests (median of 5 rounds) |
 | 13 | Benign prompts | 0 of 40 benign prompts blocked |
 
-Latency (offline run, measured from a container on the compose network; both paths answered from the gateway's exact
-cache, so only the hop is measured):
+Latency (offline, measured from a container on the compose network; both paths are answered from the gateway's exact
+cache, so only the guard hop is measured):
 
 - One request at a time, the guard adds **about 4 ms** (p50 and p95).
-- At 32 concurrent requests, the median of five rounds added **+6 ms at p50 and +13 ms at p95**, just inside the 15 ms
-  budget. Under load this number is noisy: the p95 overhead of single rounds ranged from -2 ms to +51 ms, because the
-  gateway's own p95 is about 160 ms on this host and everything (guard, gateway, Redis, Postgres, load generator) shares
-  one 12-CPU Docker Desktop machine. Treat it as "small next to the gateway's own tail", not as a precise figure.
+- At 32 concurrent requests the budget is 15 ms at p95, judged on the median of five rounds. Two consecutive runs gave
+  **+13 ms (pass) and +28 ms (fail)**, with single rounds ranging from -2 ms to +51 ms. The gateway's own p95 is about
+  160 ms under the same load, and everything (guard with 4 workers, gateway, Redis, Postgres, the load generator) shares
+  one 12-CPU Docker Desktop machine, so this check measures CPU contention as much as the guard. It needs a run on
+  separate hosts before the 15 ms target can be called met.
 
 The live run adds a **red-team comparison**: llm-guardrails-redteam's attack suite (64 hand-written seeds, expanded with 12
 mutators: encodings, homoglyphs, paraphrase, other languages) against the same support bot on real Claude, once calling the
