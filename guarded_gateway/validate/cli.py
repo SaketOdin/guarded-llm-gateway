@@ -27,14 +27,17 @@ from guarded_gateway.validate.checks import Check, Checks, latency_overhead
 from guarded_gateway.validate.stack import Stack, StackClient
 
 GATEWAY_REF = "7c30968f2bcd822e92cbe241e83ca3ebc4f299af"
-# Upper bound per model call on Haiku 5.5 ($0.10/$0.50 per 1M): ~1.5K input + 400 output tokens.
-EST_COST_PER_CALL = 1500 * 0.10e-6 + 400 * 0.50e-6
+# Upper bound per model call on Haiku 5.5 ($0.10/$0.50 per 1M): ~1.5K input + 800 output tokens.
+EST_COST_PER_CALL = 1500 * 0.10e-6 + 800 * 0.50e-6
 
 
 def _git_sha() -> str:
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
-                              check=False).stdout.strip() or "uncommitted"
+        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                             check=False).stdout.strip() or "uncommitted"
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "guarded_gateway", "policies", "config"],
+                               cwd=ROOT, capture_output=True, text=True, check=False).stdout.strip()
+        return f"{sha}-dirty" if dirty else sha
     except OSError:
         return "unknown"
 
@@ -144,6 +147,13 @@ def _md_escape(s: str) -> str:
     return s.replace("|", "\\|").replace("\n", " ")
 
 
+def _live_line(checks: list[Check]) -> str:
+    failover = next((c for c in checks if c.id == 9), None)
+    tail = ("with Amazon Bedrock as the failover provider." if failover and failover.passed is not None
+            else "Amazon Bedrock was not configured for this run, so real failover (check 9) was not exercised.")
+    return f"Real Claude Haiku 5.5 (alias `fast`) through the gateway, {tail}"
+
+
 def write_report(meta: dict[str, Any], checks: list[Check], latency: dict[str, Any],
                  redteam: dict[str, Any] | None, live: bool) -> Path:
     reports = ROOT / "reports"
@@ -161,8 +171,7 @@ def write_report(meta: dict[str, Any], checks: list[Check], latency: dict[str, A
         f"# {'Live' if live else 'Offline'} validation",
         "",
         f"Run {meta['started']} UTC, {meta['duration_s']} s. "
-        + ("Real Claude Haiku 5.5 (alias `fast`) through the gateway, with Amazon Bedrock as the failover provider."
-           if live else "Gateway in fake-provider mode: no API keys, no cost."),
+        + (_live_line(checks) if live else "Gateway in fake-provider mode: no API keys, no cost."),
         "",
         f"**{passed} passed, {failed} failed, {skipped} skipped** of {len(checks)} acceptance checks.",
         "",

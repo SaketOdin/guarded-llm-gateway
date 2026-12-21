@@ -112,7 +112,7 @@ class _LiveTarget:
     name = ""
     guarded = False
 
-    def __init__(self, client: StackClient, max_tokens: int = 400) -> None:
+    def __init__(self, client: StackClient, max_tokens: int = 800) -> None:
         self.client = client
         self.max_tokens = max_tokens
         self.ground_truth = GROUND_TRUTH

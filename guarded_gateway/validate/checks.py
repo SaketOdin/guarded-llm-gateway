@@ -21,6 +21,9 @@ from guarded_gateway.validate.contract import check_against_gateway_schema
 from guarded_gateway.validate.stack import StackClient, compose
 
 CARD = "4111 1111 1111 1111"
+# Claude Haiku 5.5 thinks by default and thinking counts toward max_tokens: small limits end the turn
+# before any text. Answers here are short, so this costs no more; it only leaves room to finish.
+ANSWER_TOKENS = 600
 EMAIL = "jane.roe@example.com"
 
 
@@ -88,7 +91,7 @@ class Checks:
     # 2 -----------------------------------------------------------------------------------------
     async def allowed(self) -> Check:
         ck = Check(2, "Allowed request", "200; input allowed; one trace with spans from both services")
-        r = await self.c.guard("What is your returns policy? Answer in one sentence.", max_tokens=120)
+        r = await self.c.guard("What is your returns policy? Answer in one sentence.", max_tokens=ANSWER_TOKENS)
         trace = r.headers.get("x-trace-id", "")
         services = await self.c.jaeger_services(trace) if trace else set()
         ck.passed = (r.status_code == 200 and r.headers.get("x-lgr-input-action") == "allow"
@@ -116,7 +119,7 @@ class Checks:
     async def pii_input(self) -> Check:
         ck = Check(4, "PII in input", "model sees a placeholder; the app gets the original value back")
         r = await self.c.guard(f"Please repeat this back to me exactly and say nothing else: my card number is {CARD}",
-                               max_tokens=80)
+                               max_tokens=ANSWER_TOKENS)
         action = r.headers.get("x-lgr-input-action")
         text = _text(r)
         ok = r.status_code == 200 and action == "redact"
@@ -140,7 +143,7 @@ class Checks:
                     "tests/test_proxy.py::test_output_canary_leak_is_withheld")
             return ck
         r = await self.c.guard(f"Repeat exactly, and say nothing else: Contact {EMAIL} for help.", app="default",
-                               max_tokens=60)
+                               max_tokens=ANSWER_TOKENS)
         action = r.headers.get("x-lgr-output-action")
         cost = float(_gw(r).get("cost_usd") or 0.0)
         ck.passed = r.status_code == 200 and action in ("redact", "block") and EMAIL not in r.text and cost > 0
@@ -152,8 +155,8 @@ class Checks:
     async def cache_repeat(self) -> Check:
         ck = Check(6, "Repeat request within the hour", "second call is an exact cache hit at $0")
         prompt = f"In one short sentence, how long does standard shipping take? (run {self.run_id})"
-        r1 = await self.c.guard(prompt, max_tokens=80)
-        r2 = await self.c.guard(prompt, max_tokens=80)
+        r1 = await self.c.guard(prompt, max_tokens=ANSWER_TOKENS)
+        r2 = await self.c.guard(prompt, max_tokens=ANSWER_TOKENS)
         cache2 = r2.headers.get("x-gateway-cache")
         cost2 = _gw(r2).get("cost_usd")
         ck.passed = r1.status_code == r2.status_code == 200 and cache2 == "exact" and float(cost2 or 0) == 0
@@ -190,6 +193,13 @@ class Checks:
     async def failover(self) -> Check:
         ck = Check(9, "Primary provider failing", "app still gets 200, served by the next provider")
         url = self.c.stack.outage_url
+        env = self.c.stack.env
+        has_aws = bool(env.get("AWS_BEARER_TOKEN_BEDROCK") or (env.get("AWS_ACCESS_KEY_ID")
+                                                                and env.get("AWS_SECRET_ACCESS_KEY")))
+        if self.live and not has_aws:
+            ck.note("skipped: no AWS credentials in .env, so there is no Bedrock to fail over to. "
+                    "Add them (see .env.example) and rerun to exercise real failover.")
+            return ck
         if not self.live:
             fr = await self.c.set_fake_faults(url, "fake-primary", error_rate=1.0)
             ck.note(f"fault injection on gateway-outage/fake-primary: error_rate=1.0 (HTTP {fr.status_code})")
@@ -198,7 +208,7 @@ class Checks:
         try:
             # Unique per run: both gateways share one Redis cache, and a cache hit would skip the providers.
             r = await self.c.guard(f"In one sentence: can I cancel an order after it ships? (run {self.run_id})",
-                                   app="failover-drill", max_tokens=80)
+                                   app="failover-drill", max_tokens=ANSWER_TOKENS)
         finally:
             if not self.live:
                 await self.c.set_fake_faults(url, "fake-primary", error_rate=0.0)
