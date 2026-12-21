@@ -90,8 +90,9 @@ Latency (measured from a container on the compose network; both paths are answer
 only the guard hop is measured):
 
 - One request at a time, the guard adds **about 2 to 7 ms** (p50 and p95), in both offline and live runs.
-- At 32 concurrent requests the budget is 15 ms at p95, judged on the median of five rounds. Four runs gave
-  **+13 ms (pass), +28 ms (fail), +15.2 ms (fail, live run) and +18.9 ms (fail, current version)**. Single rounds
+- At 32 concurrent requests the budget is 15 ms at p95, judged on the median of five rounds. Five runs gave
+  **+13 ms (pass), +28 ms (fail), +15.2 ms (fail, live run), then +18.9 and +26.5 ms (both fail, current version;
+  the committed report has the second)**. Single rounds
   ranged from -17 ms to +64 ms. The gateway's own p95 is about 130 to 160 ms under the same load, and everything (guard with 4 workers, gateway, Redis, Postgres, the load generator) shares
   one 12-CPU Docker Desktop machine, so this check measures CPU contention as much as the guard. It needs a run on
   separate hosts before the 15 ms target can be called met.
