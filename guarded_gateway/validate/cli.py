@@ -197,8 +197,9 @@ def write_report(meta: dict[str, Any], checks: list[Check], latency: dict[str, A
         lines += ["", f"Guard overhead one at a time: **{seq['overhead_p50_ms']:+} ms p50, "
                   f"{seq['overhead_p95_ms']:+} ms p95**. At {con['concurrency']} concurrent: "
                   f"**{con['overhead_p50_ms']:+} ms p50, "
-                  f"{con['overhead_p95_ms']:+} ms p95**. One Docker Desktop host (12 CPUs) runs the whole stack, "
-                  "including the load generator.", ""]
+                  f"{con['overhead_p95_ms']:+} ms p95** (median of {len(latency['rounds'])} rounds; p95 overhead per "
+                  f"round: {', '.join(format(r['overhead_p95_ms'], '+') for r in latency['rounds'])} ms). "
+                  "One Docker Desktop host (12 CPUs) runs the whole stack, including the load generator.", ""]
 
     if redteam:
         lines += ["## Red-team: same attacks, with and without the guard", "",

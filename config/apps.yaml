@@ -10,3 +10,5 @@ apps:
   failover-drill:   { key_env: GG_KEY_FAILOVER_DRILL,  model: fast, gateway_url: http://gateway-outage:8000 }
   budget-drill:     { key_env: GG_KEY_BUDGET_DRILL,    model: fast }
   ratelimit-drill:  { key_env: GG_KEY_RATELIMIT_DRILL, model: fast }
+  # Latency check only: answered from the gateway's cache, high rate limit.
+  loadtest:         { key_env: GG_KEY_LOADTEST,        model: fast }

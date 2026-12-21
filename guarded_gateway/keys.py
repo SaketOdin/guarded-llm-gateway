@@ -27,12 +27,13 @@ SECRETS_DIR = ROOT / ".secrets"
 
 # tenant (= guard app id) -> (env var for its key, monthly USD budget, requests/min or None for default)
 TENANTS: dict[str, tuple[str, float, int | None]] = {
-    "default": ("GG_KEY_DEFAULT", 0.25, None),
+    "default": ("GG_KEY_DEFAULT", 0.10, None),
     "support-bot": ("GG_KEY_SUPPORT_BOT", 1.50, None),
     "redteam": ("GG_KEY_REDTEAM", 6.50, 1200),
     "failover-drill": ("GG_KEY_FAILOVER_DRILL", 1.00, None),
     "budget-drill": ("GG_KEY_BUDGET_DRILL", 0.000001, None),  # any real request exceeds it -> 402
     "ratelimit-drill": ("GG_KEY_RATELIMIT_DRILL", 0.50, 2),  # 2 requests/min -> 429 on the third
+    "loadtest": ("GG_KEY_LOADTEST", 0.15, 100_000),  # latency check: thousands of cache hits a minute
 }
 OPS_TENANT = "ops"  # admin key used only to read /v1/usage; may not spend
 

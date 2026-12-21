@@ -14,7 +14,7 @@ from guarded_gateway.app import build, create_app
 from guarded_gateway.config import ROOT, Settings
 
 GUARD_KEY = "test-guard-key"
-APPS = ["default", "support-bot", "redteam", "failover-drill", "budget-drill", "ratelimit-drill"]
+APPS = ["default", "support-bot", "redteam", "failover-drill", "budget-drill", "ratelimit-drill", "loadtest"]
 ENV = {f"GG_KEY_{a.upper().replace('-', '_')}": f"gw_test_{a}" for a in APPS}
 
 

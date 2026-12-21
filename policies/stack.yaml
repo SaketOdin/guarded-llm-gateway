@@ -59,3 +59,5 @@ apps:
     extends: default
   ratelimit-drill:
     extends: default
+  loadtest:
+    extends: default

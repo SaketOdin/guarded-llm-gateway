@@ -273,6 +273,8 @@ def latency_overhead(n: int = 256, concurrency: int = 32, budget_ms: float = 15.
     ck.note(f"{concurrency} concurrent: direct p50 {con['direct']['p50_ms']} / p95 {con['direct']['p95_ms']} ms; "
             f"guard p50 {con['guard']['p50_ms']} / p95 {con['guard']['p95_ms']} ms; "
             f"overhead {con['overhead_p50_ms']:+.1f} ms p50, {con['overhead_p95_ms']:+.1f} ms p95")
+    rounds = ", ".join(f"{r['overhead_p95_ms']:+.1f}" for r in stats.get("rounds", []))
+    ck.note(f"p95 overhead in each of {len(stats.get('rounds', []))} rounds: {rounds} ms (median round shown above)")
     ck.note(f"cache hits: guard {con['guard']['cache_hits']}/{con['guard']['n']}, "
             f"direct {con['direct']['cache_hits']}/{con['direct']['n']}; errors {errors}")
     return ck, stats

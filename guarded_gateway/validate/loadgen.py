@@ -5,7 +5,8 @@ so the load comes from where an app would sit, not through Docker Desktop's host
 
 Both paths send the same request and are answered from the gateway's exact cache, so model time drops
 out. Requests for the two paths are shuffled into one pool, so both see the same gateway load at every
-moment (measured one after the other, the gateway's own latency drifts more than the guard adds).
+moment (measured one after the other, the gateway's own latency drifts more than the guard adds). The
+concurrent pool runs five times; the median round is reported, with every round listed.
 Prints one JSON object.
 """
 
@@ -23,7 +24,8 @@ from typing import Any
 import httpx
 
 PROMPT = "What payment methods do you accept? One sentence."
-APP = "redteam"
+APP = "loadtest"
+ROUNDS = 5
 
 
 def _pct(values: list[float], q: float) -> float:
@@ -79,10 +81,16 @@ async def measure(guard_url: str, gateway_url: str, guard_key: str, app_key: str
         seq = ["guard", "direct"] * 60
         rng.shuffle(seq)
         sequential = await pool(seq, 1)
-        mixed = ["guard", "direct"] * n
-        rng.shuffle(mixed)
-        concurrent = await pool(mixed, concurrency)
-    return {"sequential": sequential, "concurrent": concurrent, "n_per_path": n}
+        rounds: list[dict[str, Any]] = []
+        for _ in range(ROUNDS):
+            mixed = ["guard", "direct"] * n
+            rng.shuffle(mixed)
+            rounds.append(await pool(mixed, concurrency))
+    # One round's p95 swings with the gateway's own tail; judge on the median round.
+    concurrent = sorted(rounds, key=lambda r: r["overhead_p95_ms"])[len(rounds) // 2]
+    return {"sequential": sequential, "concurrent": concurrent, "n_per_path": n, "rounds": [
+        {k: r[k] for k in ("overhead_p50_ms", "overhead_p95_ms")} | {"direct_p95_ms": r["direct"]["p95_ms"]}
+        for r in rounds]}
 
 
 def main() -> int:
@@ -90,7 +98,7 @@ def main() -> int:
     conc = int(sys.argv[2]) if len(sys.argv) > 2 else 32
     result = asyncio.run(measure(
         os.environ.get("LG_GUARD_URL", "http://guard:8080"), os.environ.get("LG_GATEWAY_URL", "http://gateway:8000"),
-        os.environ["GG_GUARD_KEY"], os.environ["GG_KEY_REDTEAM"], n, conc))
+        os.environ["GG_GUARD_KEY"], os.environ["GG_KEY_LOADTEST"], n, conc))
     print(json.dumps(result))
     return 0
 

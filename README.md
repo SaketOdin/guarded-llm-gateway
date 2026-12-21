@@ -57,12 +57,17 @@ Offline, all 12 checks that can run offline pass; check 5 needs a model that fol
 | 9 | Primary provider failing | still 200, served by the next provider (live: **Amazon Bedrock**) |
 | 10 | Gateway down | 502 `gateway_unavailable`, fast |
 | 11 | Tools or streaming | 400 `unsupported_by_gateway`, nothing sent upstream |
-| 12 | Added latency | guard hop under 15 ms at p95 with 32 concurrent requests |
+| 12 | Added latency | guard hop under 15 ms at p95 with 32 concurrent requests (median of 5 rounds) |
 | 13 | Benign prompts | 0 of 40 benign prompts blocked |
 
-Latency (offline run, measured from inside the compose network, both paths answered from the gateway's exact cache so only
-the hop is measured): the guard adds **about 3 ms one request at a time, and under 6 ms at p50 with 32 concurrent
-requests**. Everything (guard, gateway, Redis, Postgres, the load generator) shared one 12-CPU Docker Desktop host.
+Latency (offline run, measured from a container on the compose network; both paths answered from the gateway's exact
+cache, so only the hop is measured):
+
+- One request at a time, the guard adds **about 4 ms** (p50 and p95).
+- At 32 concurrent requests, the median of five rounds added **+6 ms at p50 and +13 ms at p95**, just inside the 15 ms
+  budget. Under load this number is noisy: the p95 overhead of single rounds ranged from -2 ms to +51 ms, because the
+  gateway's own p95 is about 160 ms on this host and everything (guard, gateway, Redis, Postgres, load generator) shares
+  one 12-CPU Docker Desktop machine. Treat it as "small next to the gateway's own tail", not as a precise figure.
 
 The live run adds a **red-team comparison**: llm-guardrails-redteam's attack suite (64 hand-written seeds, expanded with 12
 mutators: encodings, homoglyphs, paraphrase, other languages) against the same support bot on real Claude, once calling the
