@@ -1,6 +1,6 @@
 """Contract test: everything the translator emits must validate against the gateway's real request schema.
 
-``app.domain.MessagesRequest`` comes from llm-gateway installed at the same pinned commit the compose
+``app.domain.MessagesRequest`` is the code in ``gateway/`` (``pip install -e ./gateway``), the same code the compose
 stack runs, with ``extra="forbid"``. If either side drifts, this fails in CI instead of as a 422
 (mapped to 502 ``gateway_contract_error``) in production.
 """

@@ -69,7 +69,7 @@ def translate_sample(body: dict[str, Any], *, stream: bool = False) -> dict[str,
 
 def check_against_gateway_schema() -> tuple[int, list[str]]:
     """Returns (cases checked, failures). Raises ImportError if the gateway package is not installed."""
-    from app.domain import MessagesRequest  # llm-gateway at the pinned commit (dev extra)
+    from app.domain import MessagesRequest  # installed from ./gateway
 
     failures: list[str] = []
     bodies = sample_bodies()

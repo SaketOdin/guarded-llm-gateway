@@ -1,19 +1,15 @@
 # Targets for the guarded gateway. On Windows without make, run the commands shown in the README.
-GATEWAY_REF := 2f464f5bbb0ed0940b9abad342f2645d31af3a8b
 PY ?= python
 
-.PHONY: install keys gateway-image up down logs test lint e2e validate-offline validate-live
+.PHONY: install keys up down logs test lint e2e validate-offline validate-live redteam
 
 install:
-	$(PY) -m pip install -e ".[dev]"
+	$(PY) -m pip install -e ".[dev]" -e "./gateway[dev]"
 
 keys:
 	$(PY) -m guarded_gateway.keys
 
-gateway-image:
-	docker build -t llm-gateway:2f464f5 "https://github.com/SaketOdin/llm-gateway.git#$(GATEWAY_REF)"
-
-up: keys gateway-image
+up: keys
 	docker compose up -d --build --wait
 
 down:
@@ -24,13 +20,18 @@ logs:
 
 test:
 	$(PY) -m pytest
+	cd gateway && $(PY) -m pytest
 
 lint:
 	$(PY) -m ruff check .
-	$(PY) -m mypy guarded_gateway
+	$(PY) -m mypy guarded_gateway lgr tests/guard
+	cd gateway && $(PY) -m mypy app
 
 validate-offline:
 	$(PY) -m guarded_gateway.validate.cli --mode offline
+
+redteam:
+	lgr redteam --gate --out reports/raw
 
 validate-live:
 	$(PY) -m guarded_gateway.validate.cli --mode live

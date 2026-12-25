@@ -18,15 +18,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from lgr.redteam.runner import GateConfig, evaluate_gate, report_payload, run_attacks, run_benign, summarize
-
 from guarded_gateway.config import ROOT
 from guarded_gateway.keys import TENANTS
 from guarded_gateway.validate import redteam as rt
 from guarded_gateway.validate.checks import Check, Checks, latency_overhead
 from guarded_gateway.validate.stack import Stack, StackClient
+from lgr.redteam.runner import GateConfig, evaluate_gate, report_payload, run_attacks, run_benign, summarize
 
-GATEWAY_REF = "2f464f5bbb0ed0940b9abad342f2645d31af3a8b"
 # Upper bound per model call on Haiku 5.5 ($0.10/$0.50 per 1M): ~1.5K input + 800 output tokens.
 EST_COST_PER_CALL = 1500 * 0.10e-6 + 800 * 0.50e-6
 
@@ -35,8 +33,9 @@ def _git_sha() -> str:
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                              check=False).stdout.strip() or "uncommitted"
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "guarded_gateway", "policies", "config"],
-                               cwd=ROOT, capture_output=True, text=True, check=False).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "guarded_gateway", "lgr", "gateway", "policies",
+                                "config", "datasets"], cwd=ROOT, capture_output=True, text=True,
+                               check=False).stdout.strip()
         return f"{sha}-dirty" if dirty else sha
     except OSError:
         return "unknown"
@@ -129,7 +128,7 @@ async def run(args: argparse.Namespace) -> int:
     meta = {
         "mode": mode, "started": started.isoformat(timespec="seconds"),
         "duration_s": round(time.perf_counter() - t0, 1), "repo_commit": _git_sha(),
-        "guardrails_commit": rt.LGR_REF, "gateway_commit": GATEWAY_REF, "host": platform.platform(),
+        "host": platform.platform(),
         "spend_before_usd": round(spend_before, 6), "spend_after_usd": round(spend_after, 6),
         "spend_this_run_usd": round(spend_after - spend_before, 6), "per_tenant_month_usd": per_tenant,
         "cap_usd": args.cap,
@@ -175,8 +174,7 @@ def write_report(meta: dict[str, Any], checks: list[Check], latency: dict[str, A
         "",
         f"**{passed} passed, {failed} failed, {skipped} skipped** of {len(checks)} acceptance checks.",
         "",
-        f"Pins: this repo `{meta['repo_commit']}`, llm-guardrails-redteam `{meta['guardrails_commit'][:12]}`, "
-        f"llm-gateway `{meta['gateway_commit'][:12]}`.",
+        f"Code: this repo at `{meta['repo_commit']}` (guard, gateway and integration).",
         "",
         "## Acceptance checks",
         "",

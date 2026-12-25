@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-from lgr.llm.claude import UpstreamError
 
 from guarded_gateway.config import ResolvedRoute
 from guarded_gateway.metrics import GATEWAY_LATENCY, GATEWAY_REQUESTS
 from guarded_gateway.translate import to_gateway_request
+from lgr.llm.claude import UpstreamError
 
 PASSTHROUGH_HEADERS = ("x-gateway-cache", "x-gateway-provider", "x-gateway-provider-latency-ms")
 

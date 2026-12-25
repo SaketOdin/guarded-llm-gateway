@@ -26,16 +26,15 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from lgr.domain import Action, Decision, Direction
-from lgr.llm.claude import UpstreamError
 
 from guarded_gateway.metrics import OUTPUT_BLOCKED, STREAMS
 from guarded_gateway.upstream import CallContext, GatewayUpstream
+from lgr.domain import Action, Decision, Direction
+from lgr.llm.claude import UpstreamError
 
 if TYPE_CHECKING:
-    from lgr.proxy import ProxyResult
-
     from guarded_gateway.proxy import GatewayGuardedProxy
+    from lgr.proxy import ProxyResult
 
 HOLDBACK = 256
 SCAN_EVERY = 64

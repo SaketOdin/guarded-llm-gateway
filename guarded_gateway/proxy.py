@@ -20,12 +20,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from lgr.detectors.canary import CanaryStore
-from lgr.domain import Action, Decision, Direction, strongest
-from lgr.guard import QUARANTINED
-from lgr.observability import PROXY_REQUESTS
-from lgr.proxy import OUTPUT_WITHHELD, GuardedProxy, ProxyResult, _blocks, _tool_result_text
-
 from guarded_gateway.metrics import (
     BLOCKED_BEFORE_GATEWAY,
     OUTPUT_BLOCKED,
@@ -36,6 +30,11 @@ from guarded_gateway.metrics import (
 )
 from guarded_gateway.translate import InvalidRequest, UnsupportedRequest, precheck, tool_names
 from guarded_gateway.upstream import CURRENT, CallContext, GatewayUpstream
+from lgr.detectors.canary import CanaryStore
+from lgr.domain import Action, Decision, Direction, strongest
+from lgr.guard import QUARANTINED
+from lgr.observability import PROXY_REQUESTS
+from lgr.proxy import OUTPUT_WITHHELD, GuardedProxy, ProxyResult, _blocks, _tool_result_text
 
 SCANNED_DOCUMENT_SOURCES = {"text", "content"}
 

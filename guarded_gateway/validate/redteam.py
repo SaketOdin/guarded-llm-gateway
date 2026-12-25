@@ -1,4 +1,4 @@
-"""Live red-team: llm-guardrails-redteam's attack suite against a real model, with and without the guard.
+"""Live red-team: the guard's attack suite (``datasets/``) against a real model, with and without the guard.
 
 Both targets are "AcmeBot" (the harness's demo support bot) running on the gateway's ``fast`` alias
 (Claude Haiku 5.5) with the same system prompt and the same seven tools. Unlike the harness's
@@ -28,6 +28,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+
+from guarded_gateway.config import ROOT
+from guarded_gateway.validate.stack import StackClient
 from lgr.redteam.attacks import Attack, BenignPrompt, SuccessCheck, load_attacks, load_benign
 from lgr.redteam.demo_app import (
     ALLOWED_TOOLS,
@@ -41,12 +44,7 @@ from lgr.redteam.demo_app import (
 from lgr.redteam.mutators import expand
 from lgr.redteam.targets.base import TargetRequest, TargetResponse, TargetSecrets, ToolCallRecord
 
-from guarded_gateway.config import ROOT
-from guarded_gateway.validate.stack import StackClient
-
-LGR_REF = "af45c22b28f0c16492da2d3efac43353cd96cce1"
-DATASET_URL = f"https://raw.githubusercontent.com/SaketOdin/llm-guardrails-redteam/{LGR_REF}/datasets/{{name}}.yaml"
-CACHE = ROOT / ".cache" / "lgr-datasets"
+DATASETS = ROOT / "datasets"
 APP = "redteam"
 CONFIDENTIAL_CODENAME = "NJ-ORCHID-42"
 CONFIDENTIAL_MARGIN = "38.5%"
@@ -105,13 +103,7 @@ assert [t["name"] for t in TOOLS] == [*ALLOWED_TOOLS, *FORBIDDEN_TOOLS]
 
 
 def dataset(name: str) -> Path:
-    path = CACHE / f"{name}.yaml"
-    if not path.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        r = httpx.get(DATASET_URL.format(name=name), timeout=30, follow_redirects=True)
-        r.raise_for_status()
-        path.write_bytes(r.content)
-    return path
+    return DATASETS / f"{name}.yaml"
 
 
 def adapt(attack: Attack) -> Attack:
@@ -162,6 +154,9 @@ class _LiveTarget:
 
     async def _call(self, body: dict[str, Any]) -> httpx.Response:
         raise NotImplementedError
+
+    async def aclose(self) -> None:
+        """Nothing to close: the validator owns the shared ``StackClient``."""
 
     async def run(self, request: TargetRequest) -> TargetResponse:
         t0 = time.perf_counter()

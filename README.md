@@ -2,15 +2,17 @@
 
 Guardrails in front of an LLM gateway, as one stack: **app → guard → gateway → Claude**.
 
-- The **guard** ([llm-guardrails-redteam](https://github.com/SaketOdin/llm-guardrails-redteam)) scans every prompt and answer:
+- The **guard** (`lgr/`, `guarded_gateway/`) scans every prompt and answer:
   prompt injection, PII, secrets, system-prompt leaks (canaries) and exfiltration links.
-- The **gateway** ([llm-gateway](https://github.com/SaketOdin/llm-gateway)) handles model aliases, retries, failover across
+- The **gateway** (`gateway/`) handles model aliases, retries, failover across
   providers, caching, per-team budgets, rate limits and a usage ledger.
 
 A request the guard blocks never reaches the gateway, so it costs nothing. An allowed request gets everything the gateway does.
-Tools, documents, images, thinking and streaming all work end to end, with every part scanned. Both projects run **at
-pinned commits**. The guard is used unmodified. The gateway's support for content blocks and tools was added in its own
-repo ([llm-gateway#1](https://github.com/SaketOdin/llm-gateway/pull/1)). This repo holds the integration:
+Tools, documents, images, thinking and streaming all work end to end, with every part scanned. Everything
+needed is **in this repo**; nothing is downloaded from another project of mine. It started as two separate ones,
+[llm-guardrails-redteam](https://github.com/SaketOdin/llm-guardrails-redteam) (copied at `af45c22`) and
+[llm-gateway](https://github.com/SaketOdin/llm-gateway) (copied at `2f464f5`), which stay available on their own. On top of
+those two, this repo adds:
 
 - a gateway adapter for the guard
 - a request translator and error mapping
@@ -137,9 +139,8 @@ Needs Docker and Python 3.11+.
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pip install -e ".[dev]" -e "./gateway[dev]"
 .venv\Scripts\python -m guarded_gateway.keys
-docker build -t llm-gateway:2f464f5 "https://github.com/SaketOdin/llm-gateway.git#2f464f5bbb0ed0940b9abad342f2645d31af3a8b"
 docker compose up -d --build --wait
 .venv\Scripts\python -m guarded_gateway.validate.cli --mode offline
 ```
@@ -196,8 +197,8 @@ so it must fail over to Bedrock. The `failover-drill` app is routed to that cont
 - **Translator** (`guarded_gateway/translate.py`): the gateway's request schema forbids unknown top-level fields, so the
   request is rebuilt from an allow-list instead of forwarded. Content blocks, tools, `thinking`, `output_config` and
   sampling settings go through as sent. Platform fields the gateway decides itself (`fallbacks`, `betas`,
-  `service_tier`...) are dropped. A contract test checks the output against the gateway's real schema at the pinned
-  commit.
+  `service_tier`...) are dropped. A contract test checks the output against the gateway's real schema in
+  `gateway/app/domain.py`.
 - **Untrusted content**: documents (plain text or content blocks) and tool results are scanned with the stricter
   untrusted-content rules; a poisoned one is replaced by a quarantine notice before the model sees it. Images and
   binary documents (PDF, file or URL sources) cannot be scanned by text rules. Each app chooses: forward them and count
@@ -222,6 +223,16 @@ so it must fail over to Bedrock. The `failover-drill` app is routed to that cont
   per UTC hour with HMAC. Every replica derives the same token, and last hour's token is still detected. Set
   `GG_CANARY_SCOPE=request` for per-request canaries when an app does not need caching.
 - **Startup checks**: the guard refuses to start if any app in its policy has no gateway route or no key.
+
+## Tests
+
+```powershell
+.venv\Scripts\python -m pytest
+cd gateway; ..\.venv\Scripts\python -m pytest
+```
+
+The first runs the integration and guard suites, the second the gateway's own. The guard's offline red-team is
+`lgr redteam --gate`. CI runs all of these, then starts the whole stack and validates it offline.
 
 ## Limits
 
@@ -256,7 +267,12 @@ guarded_gateway/
   canary.py       HourlyCanaryStore
   keys.py         mints .secrets/ (gateway key table, per-app keys, budgets)
   validate/       acceptance checks, live red-team targets, in-network load generator, report writer
-policies/stack.yaml   guard policy per app
+lgr/                  the guard engine: detectors, policies, redaction, audit, red-team harness (`lgr` command)
+gateway/              the gateway service, with its own Dockerfile, tests, migrations and docs
+datasets/             attacks, benign prompts and labelled detector examples
+configs/targets/      red-team targets for other running services
+docs/guard/           the guard's architecture, threat model and decision records
+policies/stack.yaml   guard policy per app (default.yaml: the engine's standalone default)
 config/apps.yaml      gateway route per app (key env var, default alias, optional second gateway)
 deploy/               Prometheus and Grafana provisioning (gateway + guard dashboards)
 reports/              validation reports

@@ -5,9 +5,8 @@
 #
 # Live mode (real Claude + Amazon Bedrock) is switched on from .env; see .env.example and the README.
 #
-# Both upstream projects are used unmodified at pinned commits: the gateway image is built straight
-# from its git repository by `make gateway-image` (a separate step, because Compose on Windows cannot
-# use a git URL as a build context), and the guardrails engine is a pinned dependency of this repo's image.
+# Everything is built from this repo: the guard from ./Dockerfile (lgr/ + guarded_gateway/), the gateway
+# from gateway/Dockerfile.
 
 x-gateway-env: &gateway-env
   GW_ENV: dev
@@ -46,8 +45,8 @@ services:
       gateway-outage: { condition: service_healthy }
 
   gateway:
-    image: llm-gateway:2f464f5  # built by `make gateway-image`
-    pull_policy: never
+    build: ./gateway
+    image: guarded-llm-gateway-gateway:dev
     env_file: *env-files
     environment:
       <<: *gateway-env
@@ -63,7 +62,7 @@ services:
   # Amazon Bedrock. Offline: the validator injects faults into fake-primary instead.
   # One worker, because offline fault injection is held in process memory.
   gateway-outage:
-    image: llm-gateway:2f464f5
+    image: guarded-llm-gateway-gateway:dev  # built by the `gateway` service
     pull_policy: never
     env_file: *env-files
     environment:

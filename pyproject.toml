@@ -10,8 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-    # The guardrails engine, pinned to an exact commit (no release tags yet).
-    "llm-guardrails-redteam[otel] @ https://github.com/SaketOdin/llm-guardrails-redteam/archive/af45c22b28f0c16492da2d3efac43353cd96cce1.zip",
+    "anthropic>=2.20",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "httpx>=0.27",
@@ -20,6 +19,9 @@ dependencies = [
     "pyyaml>=6.0",
     "prometheus-client>=0.21",
     "structlog>=24.4",
+    "opentelemetry-sdk>=1.28",
+    "opentelemetry-exporter-otlp>=1.28",
+    "opentelemetry-instrumentation-fastapi>=0.49b0",
     "opentelemetry-instrumentation-httpx>=0.49b0",
 ]
 
@@ -30,25 +32,20 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "types-PyYAML>=6.0",
-    # The gateway itself, same pinned commit as the compose stack: the contract test validates our
-    # translated requests against its real request schema (app.domain.MessagesRequest).
-    "llm-gateway @ https://github.com/SaketOdin/llm-gateway/archive/2f464f5bbb0ed0940b9abad342f2645d31af3a8b.zip",
 ]
 
 [project.scripts]
 gg-validate = "guarded_gateway.validate.cli:main"
 gg-keys = "guarded_gateway.keys:main"
-
-[tool.hatch.metadata]
-allow-direct-references = true
+lgr = "lgr.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["guarded_gateway"]
+packages = ["guarded_gateway", "lgr"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
+testpaths = ["tests"]  # the gateway has its own suite: cd gateway && pytest
 markers = ["e2e: needs the docker compose stack running (make up)"]
 addopts = "-m 'not e2e'"
 
@@ -58,6 +55,13 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Pattern tables, prompts and inline CSS: long literals read better unwrapped.
+"lgr/detectors/injection.py" = ["E501"]
+"lgr/redteam/demo_app.py" = ["E501"]
+"lgr/redteam/report.py" = ["E501"]
+"lgr/text.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

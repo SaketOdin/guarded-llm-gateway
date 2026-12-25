@@ -12,11 +12,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from lgr.api import ContainerDep, authorize
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest, multiprocess
 
 from guarded_gateway.proxy import GatewayGuardedProxy
 from guarded_gateway.streaming import GuardedStream
+from lgr.api import ContainerDep, authorize
 
 router = APIRouter()
 

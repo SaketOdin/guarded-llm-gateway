@@ -3,11 +3,13 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN useradd --create-home --uid 10001 app
 WORKDIR /srv
-# Dependencies first (cached layer); the guardrails engine comes from a pinned commit archive.
+# Dependencies first (cached layer), then the code: the guard engine (lgr) and the integration.
 COPY pyproject.toml README.md ./
 COPY guarded_gateway/__init__.py ./guarded_gateway/__init__.py
+COPY lgr/__init__.py ./lgr/__init__.py
 RUN pip install . && pip uninstall -y guarded-llm-gateway
 COPY guarded_gateway ./guarded_gateway
+COPY lgr ./lgr
 RUN pip install --no-deps .
 COPY policies ./policies
 COPY config ./config

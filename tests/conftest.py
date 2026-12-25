@@ -8,10 +8,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from lgr.config import Settings as LgrSettings
 
 from guarded_gateway.app import build, create_app
 from guarded_gateway.config import ROOT, Settings
+from lgr.config import Settings as LgrSettings
 
 GUARD_KEY = "test-guard-key"
 APPS = ["default", "support-bot", "redteam", "failover-drill", "budget-drill", "ratelimit-drill", "loadtest"]

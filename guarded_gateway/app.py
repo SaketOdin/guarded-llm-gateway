@@ -14,11 +14,6 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from lgr.api import router as lgr_router
-from lgr.config import Settings as LgrSettings
-from lgr.container import Container, build_container
-from lgr.observability import HTTP_LATENCY, HTTP_REQUESTS, configure_logging, configure_tracing
-from lgr.policy import load_policy
 
 from guarded_gateway import __version__
 from guarded_gateway.canary import HourlyCanaryStore
@@ -26,6 +21,11 @@ from guarded_gateway.config import Settings, get_settings, load_routes, resolve_
 from guarded_gateway.proxy import GatewayGuardedProxy
 from guarded_gateway.routes import router as gg_router
 from guarded_gateway.upstream import GatewayUpstream
+from lgr.api import router as lgr_router
+from lgr.config import Settings as LgrSettings
+from lgr.container import Container, build_container
+from lgr.observability import HTTP_LATENCY, HTTP_REQUESTS, configure_logging, configure_tracing
+from lgr.policy import load_policy
 
 
 def build(settings: Settings, *, lgr_settings: LgrSettings | None = None, env: dict[str, str] | None = None,
