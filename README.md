@@ -50,11 +50,12 @@ each check:
 - [`reports/offline-validation.md`](reports/offline-validation.md): fake providers, no keys, no cost (also runs in CI).
   Covers the current version, with tools, documents, images, streaming and multi-worker metrics (run on 2026-12-25).
 - [`reports/live-validation.md`](reports/live-validation.md): real Claude Haiku 5.5 through the gateway, current
-  version (run on 2026-12-22, 9 minutes, cost $0.38 from the gateway's own ledger).
+  version (run on 2026-12-22, 9 minutes, cost $0.38 from the gateway's own ledger). It ran just before the guard and
+  gateway code moved into this repo; the same code was then installed from its original repos.
 
 **Offline (current version): 13 of 15 checks pass and one is skipped.** That includes tools, documents, images,
 streaming and metrics across workers. Check 5 needs a model that follows instructions, so it runs live only. Check 12
-(latency under load) failed again, at +27.2 ms p95 against a 15 ms budget; see below. Unit tests cover what fake providers cannot be steered
+(latency under load) failed again, at +25.2 ms p95 against a 15 ms budget; see below. Unit tests cover what fake providers cannot be steered
 to do, such as a canary leak cut off mid-stream (`tests/test_streaming.py`).
 
 **Live (current version): 14 of 15 checks passed, none failed.** Check 9 (real failover to Amazon Bedrock) was
@@ -94,12 +95,12 @@ skipped because no AWS credentials were configured. Highlights, all with evidenc
 Latency (measured from a container on the compose network; both paths are answered from the gateway's exact cache, so
 only the guard hop is measured):
 
-- One request at a time, the guard adds **about 2 to 7 ms** (p50 and p95), in both offline and live runs (live,
+- One request at a time, the guard adds **about 2 to 9 ms** (p50 and p95), in both offline and live runs (live,
   current version: +3.9 ms p50, +5.4 ms p95).
-- At 32 concurrent requests the budget is 15 ms at p95, judged on the median of five rounds. Seven runs gave
+- At 32 concurrent requests the budget is 15 ms at p95, judged on the median of five rounds. Eight runs gave
   **+13 ms (pass), +28 ms (fail), +15.2 ms (fail, live), +18.9 and +26.5 ms (both fail, offline), +4.0 ms (pass,
-  live, current version), then +27.2 ms (fail, offline, current version)**. The two committed reports hold the last
-  two. Single rounds
+  live), then +27.2 and +25.2 ms (both fail, offline)**. The committed offline report has the last one, the live
+  report the +4.0 ms run. Single rounds
   ranged from -17 ms to +64 ms. The gateway's own p95 is about 130 to 160 ms under the same load, and everything (guard with 4 workers, gateway, Redis, Postgres, the load generator) shares
   one 12-CPU Docker Desktop machine, so this check measures CPU contention as much as the guard. It needs a run on
   separate hosts before the 15 ms target can be called met.
