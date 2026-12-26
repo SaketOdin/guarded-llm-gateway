@@ -31,6 +31,7 @@ from guarded_gateway.metrics import OUTPUT_BLOCKED, STREAMS
 from guarded_gateway.upstream import CallContext, GatewayUpstream
 from lgr.domain import Action, Decision, Direction
 from lgr.llm.claude import UpstreamError
+from lgr.redaction import vault_key
 
 if TYPE_CHECKING:
     from guarded_gateway.proxy import GatewayGuardedProxy
@@ -112,7 +113,7 @@ class _Relay:
         text = decision.output_text(raw)
         policy = self.engine.policy(self.app_id)
         if policy.reversible_redaction and self.session_id:
-            text = self.engine.vault.restore(self.session_id, text)
+            text = self.engine.vault.restore(vault_key(self.app_id, self.session_id), text)
         return text
 
     async def _scan_text(self, block: _Block, *, final: bool) -> list[bytes]:
