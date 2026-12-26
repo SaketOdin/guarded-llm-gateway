@@ -33,6 +33,7 @@ import structlog
 from app.cache import CachedCompletion, CacheDirectives, ResponseCache
 from app.config import Settings
 from app.domain import (
+    WEB_SEARCH_TOKENS_ESTIMATE,
     BudgetExceeded,
     GatewayInfo,
     MessagesRequest,
@@ -177,9 +178,10 @@ class Gateway:
         )
 
     async def _reserve(self, tenant: Tenant, req: MessagesRequest, targets: list[RouteTarget]) -> Reservation:
-        est_in = req.estimated_input_tokens()
+        searches = req.max_web_searches()
+        est_in = req.estimated_input_tokens() + searches * WEB_SEARCH_TOKENS_ESTIMATE
         # Reserve against the most expensive model in the chain: failover may land there.
-        est_cost = max(estimate_cost_usd(t.model, est_in, req.max_tokens) for t in targets)
+        est_cost = max(estimate_cost_usd(t.model, est_in, req.max_tokens, searches) for t in targets)
         decision = await self.budgets.reserve(
             tenant.tenant_id, est_in + req.max_tokens, est_cost, self._limits(tenant)
         )
@@ -442,6 +444,7 @@ class Gateway:
         # or bare TextDelta for one implicit text block at index 0 (the fake provider).
         implicit_open = False
         streamed_chars = 0  # all generated output seen (text, tool input JSON, thinking), for partial billing
+        searches = 0  # web searches started, for partial billing
         parts: list[str] = []
         end: StreamEnd | None = None
         stream_started = time.perf_counter()
@@ -461,6 +464,8 @@ class Gateway:
                     yield _sse("content_block_delta", {"type": "content_block_delta", "index": 0,
                                                        "delta": {"type": "text_delta", "text": event.text}})
                 elif isinstance(event, BlockStart):
+                    searches += (event.block.get("type") == "server_tool_use"
+                                 and event.block.get("name") == "web_search")
                     yield _sse("content_block_start", {"type": "content_block_start", "index": event.index,
                                                        "content_block": event.block})
                 elif isinstance(event, BlockDelta):
@@ -494,8 +499,9 @@ class Gateway:
                 if aclose is not None:
                     with contextlib.suppress(Exception):
                         await aclose()
-                partial = Usage(input_tokens=req.estimated_input_tokens(),
-                                output_tokens=max(1, streamed_chars // 4))
+                read = searches * WEB_SEARCH_TOKENS_ESTIMATE
+                partial = Usage(input_tokens=req.estimated_input_tokens() + read,
+                                output_tokens=max(1, streamed_chars // 4), web_search_requests=searches)
                 total = self._observe(ctx, req, target.provider, "partial", cache_result, timing, True)
                 await self._account(ctx, req, reservation, model=target.model, provider=target.provider,
                                     usage=partial, cache=cache_result, status="partial", latency_s=total)

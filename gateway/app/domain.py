@@ -33,6 +33,10 @@ CacheResult = Literal["miss", "exact", "semantic", "bypass"]
 BlockType = Literal["text", "image", "document", "tool_use", "tool_result", "thinking", "redacted_thinking"]
 # Rough token cost of non-text blocks for the pre-flight budget estimate (reconciled after the call).
 IMAGE_TOKENS_ESTIMATE = 1600
+# Anthropic's web search tool: rough tokens of results read per search, and the number of searches
+# to reserve for when the caller sets no ``max_uses``.
+WEB_SEARCH_TOKENS_ESTIMATE = 10_000
+WEB_SEARCH_DEFAULT_MAX_USES = 10
 
 
 class TextBlock(BaseModel):
@@ -211,12 +215,23 @@ class MessagesRequest(BaseModel):
             chars += len(json.dumps([t.model_dump(exclude_none=True) for t in self.tools]))
         return chars // 4 + 8 * len(self.messages) + 16 + IMAGE_TOKENS_ESTIMATE * images
 
+    def max_web_searches(self) -> int:
+        """Most searches this request may be billed for (0 without Anthropic's web search tool)."""
+        total = 0
+        for tool in self.tools or []:
+            data = tool.model_dump()
+            if str(data.get("type") or "").startswith("web_search_"):
+                uses = data.get("max_uses")
+                total += uses if isinstance(uses, int) and uses > 0 else WEB_SEARCH_DEFAULT_MAX_USES
+        return total
+
 
 class Usage(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     cache_read_input_tokens: int = 0
     cache_creation_input_tokens: int = 0
+    web_search_requests: int = 0  # billed per search, on top of tokens
 
     @property
     def total_tokens(self) -> int:
