@@ -79,11 +79,13 @@ def _dump(obj: Any) -> dict[str, Any]:
 
 
 def _usage(raw: Any) -> Usage:
+    server_tools = getattr(raw, "server_tool_use", None)
     return Usage(
         input_tokens=getattr(raw, "input_tokens", 0) or 0,
         output_tokens=getattr(raw, "output_tokens", 0) or 0,
         cache_read_input_tokens=getattr(raw, "cache_read_input_tokens", 0) or 0,
         cache_creation_input_tokens=getattr(raw, "cache_creation_input_tokens", 0) or 0,
+        web_search_requests=getattr(server_tools, "web_search_requests", 0) or 0,
     )
 
 

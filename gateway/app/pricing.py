@@ -5,7 +5,7 @@ provider and may differ; this table is the single place to change that. Prices
 change - verify against the provider pricing pages before using this for invoicing.
 
 Cache writes are priced at 1.25x input (5-minute TTL); cache reads use the published
-cache-read rate.
+cache-read rate. Web searches run by Anthropic are billed per search, on top of tokens.
 """
 
 from __future__ import annotations
@@ -30,6 +30,8 @@ PRICES: dict[str, ModelPrice] = {
     "claude-haiku-5-5": ModelPrice(input=0.10, output=0.50, cache_read=0.01, cache_write=0.125),
 }
 
+WEB_SEARCH_USD = 0.01  # $10 per 1,000 searches, any model
+
 # Unknown models are billed at the most expensive known rate rather than $0: a
 # missing price entry must never make traffic look free.
 _FALLBACK = max(PRICES.values(), key=lambda p: p.output)
@@ -46,10 +48,12 @@ def cost_usd(model: str, usage: Usage) -> float:
         + usage.output_tokens * p.output
         + usage.cache_read_input_tokens * p.cache_read
         + usage.cache_creation_input_tokens * p.cache_write
-    ) / 1_000_000
+    ) / 1_000_000 + usage.web_search_requests * WEB_SEARCH_USD
     return round(total, 8)
 
 
-def estimate_cost_usd(model: str, input_tokens: int, max_output_tokens: int) -> float:
+def estimate_cost_usd(model: str, input_tokens: int, max_output_tokens: int,
+                      web_searches: int = 0) -> float:
     """Worst-case cost used for the pre-flight budget reservation."""
-    return cost_usd(model, Usage(input_tokens=input_tokens, output_tokens=max_output_tokens))
+    return cost_usd(model, Usage(input_tokens=input_tokens, output_tokens=max_output_tokens,
+                                 web_search_requests=web_searches))

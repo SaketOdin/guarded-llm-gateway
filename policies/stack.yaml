@@ -29,7 +29,8 @@ apps:
   support-bot:
     extends: default
     reversible_redaction: true
-    allowed_tools: [search_kb, get_order_status]
+    # web_search is Anthropic's own tool: the pages it reads are not scanned by the guard, only the answer is.
+    allowed_tools: [search_kb, get_order_status, web_search]
     input:
       pii: { action: redact, threshold: 0.5 }
     output:
